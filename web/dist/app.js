@@ -50,6 +50,8 @@ function stripTags(s) {
 
 function tabs(name) {
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('active', a.dataset.tab === name));
+  const active = document.querySelector('#tabs a.active');
+  if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function setUpdated() {
@@ -129,8 +131,8 @@ async function overview() {
       if (c.group) groups += `<tr class="group"><td colspan="${d.columns.length + 5}">${h(c.group)}</td></tr>`;
     }
     groups += `<tr class="link" data-check="${h(c.id)}"><td><span class="status ${c.state}">${h(c.name)}</span><div class="small muted">${h(stateText[c.state])}</div></td>
-      ${d.columns.map((col, i) => `<td class="cell">${cellHtml(c.cells[i], col)}</td>`).join('')}
-      <td>${sparkline(c.spark)}</td><td class="num">${pct(c.uptime_30d, 2)}</td><td class="num">${c.cert_days >= 0 ? c.cert_days + ' дн' : '—'}</td></tr>`;
+      ${d.columns.map((col, i) => `<td class="cell" data-label="${h(col.title)}">${cellHtml(c.cells[i], col)}</td>`).join('')}
+      <td class="spark-cell">${sparkline(c.spark)}</td><td class="num">${pct(c.uptime_30d, 2)}</td><td class="num">${c.cert_days >= 0 ? c.cert_days + ' дн' : '—'}</td></tr>`;
   }
   app.innerHTML = `
     <div class="card"><div class="hero">

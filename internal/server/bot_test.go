@@ -2,15 +2,31 @@ package server
 
 import (
 	"context"
+	"html"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/alim-tg/dozor/internal/probe"
 )
 
 var tagRe = regexp.MustCompile(`<(/?)([a-z]+)[^>]*>`)
+
+var preRe = regexp.MustCompile(`(?s)<pre>(.*?)</pre>`)
+
+func narrow(t *testing.T, name, text string) {
+	t.Helper()
+	for _, m := range preRe.FindAllStringSubmatch(text, -1) {
+		body := html.UnescapeString(m[1])
+		for _, line := range strings.Split(body, "\n") {
+			if n := utf8.RuneCountInString(line); n > 34 {
+				t.Errorf("%s: monospace line is %d chars, wraps on phones: %q", name, n, line)
+			}
+		}
+	}
+}
 
 func balanced(t *testing.T, name, text string) {
 	t.Helper()
@@ -65,6 +81,7 @@ func TestBotViewsRender(t *testing.T) {
 			t.Errorf("%s: empty text", name)
 		}
 		balanced(t, name, v.text)
+		narrow(t, name, v.text)
 		for _, row := range v.kb {
 			for _, b := range row {
 				if len(b.Data) > 64 {
@@ -75,5 +92,6 @@ func TestBotViewsRender(t *testing.T) {
 	}
 	rep := &probeReport{Target: "https://x.test/", Rows: []probeRow{{Source: "gp", Country: "RU", Where: "Москва", Network: "<isp>", OK: true, Ms: 120}, {Source: "ch", Country: "TR", Where: "Istanbul", Err: "timeout <x>"}}}
 	balanced(t, "probe", s.probeText(rep))
+	narrow(t, "probe", s.probeText(rep))
 	balanced(t, "digest", s.digestText())
 }

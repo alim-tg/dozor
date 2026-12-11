@@ -172,13 +172,13 @@ func (s *Server) probeText(rep *probeReport) string {
 	for _, r := range rep.Rows {
 		res := shortMs(r.Ms)
 		if !r.OK {
-			res = "✗ " + trim(r.Err, 14)
+			res = "✗ " + trim(r.Err, 10)
 		}
 		src := "дом"
 		if r.Source == "ch" {
 			src = "ДЦ "
 		}
-		t.WriteString(fmt.Sprintf("%s %s %s %s\n", flag(r.Country), src, pad(r.Where, 14), res))
+		t.WriteString(fmt.Sprintf("%s %s %s %s\n", strings.ToUpper(r.Country), src, pad(r.Where, 13), res))
 	}
 	b.WriteString(pre(t.String()))
 	var nets strings.Builder

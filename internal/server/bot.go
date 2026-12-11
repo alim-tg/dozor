@@ -277,7 +277,7 @@ func (s *Server) checkLine(ch *conf.Check, v checkView) string {
 	if failing > 0 {
 		fail = fmt.Sprintf(" ✗%d", failing)
 	}
-	return fmt.Sprintf("%s %s%s%s%s", stateIcon(v.State), pad(ch.Name, 17), lpad(lat, 6), lpad(ru, 6), fail)
+	return fmt.Sprintf("%s %s%s%s%s", stateIcon(v.State), pad(ch.Name, 15), lpad(lat, 6), lpad(ru, 6), fail)
 }
 
 func (s *Server) vSites() view {
@@ -349,13 +349,13 @@ func (s *Server) vCheck(arg string) view {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s <b>%s</b> · %s\n%s\n", stateIcon(v.State), esc(ch.Name), esc(stateWord(v.State)), esc(ch.URL))
 	var t strings.Builder
-	t.WriteString(pad("Узел", 13) + lpad("DNS", 5) + lpad("TCP", 5) + lpad("TLS", 5) + lpad("TTFB", 6) + lpad("Всё", 7) + "\n")
+	t.WriteString(pad("Узел", 9) + lpad("DNS", 4) + lpad("TCP", 4) + lpad("TLS", 4) + lpad("TTFB", 5) + lpad("Всё", 6) + "\n")
 	var errs []string
 	cert := -1
 	issuer := ""
 	for _, l := range v.Locs {
 		if l.Last == nil || !l.Fresh {
-			t.WriteString(pad(l.Title, 13) + "  нет данных\n")
+			t.WriteString(pad(l.Title, 9) + " нет данных\n")
 			continue
 		}
 		r := l.Last
@@ -363,11 +363,11 @@ func (s *Server) vCheck(arg string) view {
 			cert, issuer = r.CertDays, r.CertIssuer
 		}
 		if !r.OK {
-			t.WriteString(pad(l.Title, 13) + "  ✗ " + r.Kind + "\n")
+			t.WriteString(pad(l.Title, 9) + " ✗ " + r.Kind + "\n")
 			errs = append(errs, fmt.Sprintf("❌ %s: %s", esc(l.Title), esc(r.Err)))
 			continue
 		}
-		t.WriteString(pad(l.Title, 13) + lpad(fmt.Sprint(r.DNS), 5) + lpad(fmt.Sprint(r.Connect), 5) + lpad(fmt.Sprint(r.TLS), 5) + lpad(fmt.Sprint(r.TTFB), 6) + lpad(shortMs(r.Total), 7) + "\n")
+		t.WriteString(pad(l.Title, 9) + lpad(fmt.Sprint(r.DNS), 4) + lpad(fmt.Sprint(r.Connect), 4) + lpad(fmt.Sprint(r.TLS), 4) + lpad(fmt.Sprint(r.TTFB), 5) + lpad(shortMs(r.Total), 6) + "\n")
 	}
 	b.WriteString(pre(t.String()))
 	if len(errs) > 0 {
@@ -554,18 +554,18 @@ func (s *Server) vNode(arg string) view {
 	fmt.Fprintf(&b, "🖥 <b>%s</b> <code>%s</code>\n%s · %s · %d vCPU\n", esc(n.Title), esc(n.IP), esc(n.Provider), esc(m.OS), m.CPUs)
 	fmt.Fprintf(&b, "Работает %s · связь %s назад · агент %s\n", humanDur(time.Duration(m.Uptime)*time.Second), humanDur(time.Since(snap.LastSeen)), esc(snap.Version))
 	var t strings.Builder
-	fmt.Fprintf(&t, "CPU  %s %3.0f%%  load %.2f\n", bar(m.CPU, 12), m.CPU, m.Load[0])
+	fmt.Fprintf(&t, "CPU  %s %3.0f%% load %.2f\n", bar(m.CPU, 10), m.CPU, m.Load[0])
 	if m.MemTotal > 0 {
 		used := m.MemTotal - m.MemAvail
-		fmt.Fprintf(&t, "RAM  %s %3.0f%%  %s/%s\n", bar(100*float64(used)/float64(m.MemTotal), 12), 100*float64(used)/float64(m.MemTotal), humanBytes(int64(used)), humanBytes(int64(m.MemTotal)))
+		fmt.Fprintf(&t, "RAM  %s %3.0f%% из %s\n", bar(100*float64(used)/float64(m.MemTotal), 10), 100*float64(used)/float64(m.MemTotal), humanBytes(int64(m.MemTotal)))
 	}
 	if m.SwapTotal > 0 {
 		sw := m.SwapTotal - m.SwapFree
-		fmt.Fprintf(&t, "Swap %s %3.0f%%  %s\n", bar(100*float64(sw)/float64(m.SwapTotal), 12), 100*float64(sw)/float64(m.SwapTotal), humanBytes(int64(sw)))
+		fmt.Fprintf(&t, "Swap %s %3.0f%% %s\n", bar(100*float64(sw)/float64(m.SwapTotal), 10), 100*float64(sw)/float64(m.SwapTotal), humanBytes(int64(sw)))
 	}
 	for _, d := range m.Disks {
 		u := 100 - float64(d.Free)*100/float64(d.Total)
-		fmt.Fprintf(&t, "%s %s %3.0f%%  своб. %s\n", pad(d.Mount, 4), bar(u, 12), u, humanBytes(int64(d.Free)))
+		fmt.Fprintf(&t, "%s %s %3.0f%% св %s\n", pad(trim(d.Mount, 4), 4), bar(u, 10), u, humanBytes(int64(d.Free)))
 	}
 	fmt.Fprintf(&t, "Сеть ↓ %s/с ↑ %s/с", humanBytes(int64(m.NetRx)), humanBytes(int64(m.NetTx)))
 	b.WriteString(pre(t.String()))
@@ -578,7 +578,7 @@ func (s *Server) vNode(arg string) view {
 			return list[i].Mem > list[j].Mem
 		})
 		var c strings.Builder
-		c.WriteString(pad("Контейнер", 18) + lpad("CPU", 5) + lpad("RAM", 8) + lpad("↻", 3) + "\n")
+		c.WriteString(pad("Контейнер", 16) + lpad("CPU", 4) + lpad("RAM", 7) + lpad("↻", 3) + "\n")
 		for _, x := range list {
 			mark := " "
 			if x.State != "running" {
@@ -590,7 +590,7 @@ func (s *Server) vNode(arg string) view {
 			if x.Mem > 0 {
 				ram = humanBytes(int64(x.Mem))
 			}
-			c.WriteString(mark + pad(x.Name, 17) + lpad(fmt.Sprintf("%.0f%%", x.CPU), 5) + lpad(strings.ReplaceAll(ram, " ", ""), 8) + lpad(fmt.Sprint(x.Restarts), 3) + "\n")
+			c.WriteString(mark + pad(x.Name, 15) + lpad(fmt.Sprintf("%.0f%%", x.CPU), 4) + lpad(strings.ReplaceAll(ram, " ", ""), 7) + lpad(fmt.Sprint(x.Restarts), 3) + "\n")
 		}
 		b.WriteString("\n<b>Контейнеры</b>\n" + pre(c.String()))
 	}
@@ -642,7 +642,7 @@ func (s *Server) vRU() view {
 	var b strings.Builder
 	fmt.Fprintf(&b, "🇷🇺 <b>Доступность из России</b> · %s\n<i>домашние сети (Globalping) · дата-центры (check-host)</i>\n", s.stamp())
 	var t strings.Builder
-	t.WriteString(pad("Сайт", 16) + lpad("Дом.", 7) + lpad("ДЦ", 7) + lpad("мс", 7) + "\n")
+	t.WriteString(pad("Сайт", 13) + lpad("Дом.", 6) + lpad("ДЦ", 6) + lpad("мс", 7) + "\n")
 	s.mu.RLock()
 	var fails strings.Builder
 	for i := range s.cfg.Checks {
@@ -686,7 +686,7 @@ func (s *Server) vRU() view {
 		if med > 0 {
 			ms = shortMs(med)
 		}
-		t.WriteString(pad(ch.Name, 16) + lpad(gp, 7) + lpad(chk, 7) + lpad(ms, 7) + "\n")
+		t.WriteString(pad(ch.Name, 13) + lpad(gp, 6) + lpad(chk, 6) + lpad(ms, 7) + "\n")
 	}
 	s.mu.RUnlock()
 	b.WriteString(pre(t.String()))
@@ -711,11 +711,11 @@ func (s *Server) vRU() view {
 func (s *Server) vWorld() view {
 	var b strings.Builder
 	cs := s.cfg.External.WorldCountries
-	fmt.Fprintf(&b, "🌍 <b>Из других стран</b> · %s\n<i>домашние сети Globalping, раз в час</i>\n", s.stamp())
+	fmt.Fprintf(&b, "🌍 <b>Из других стран</b> · %s\n<i>домашние сети Globalping, раз в час, мс</i>\n", s.stamp())
 	var t strings.Builder
-	t.WriteString(pad("Сайт", 13))
+	t.WriteString(pad("Сайт", 9))
 	for _, c := range cs {
-		t.WriteString(lpad(c, 6))
+		t.WriteString(lpad(c, 5))
 	}
 	t.WriteString("\n")
 	s.mu.RLock()
@@ -724,7 +724,7 @@ func (s *Server) vWorld() view {
 		if !ch.World {
 			continue
 		}
-		t.WriteString(pad(ch.Name, 13))
+		t.WriteString(pad(ch.Name, 9))
 		for _, c := range cs {
 			list := s.ext[ch.ID]["gp:"+c]
 			cell := "—"
@@ -733,10 +733,10 @@ func (s *Server) vWorld() view {
 				if r.Failed() {
 					cell = "✗"
 				} else if len(r.Probes) > 0 {
-					cell = shortMs(r.Probes[0].Ms)
+					cell = fmt.Sprint(r.Probes[0].Ms)
 				}
 			}
-			t.WriteString(lpad(cell, 6))
+			t.WriteString(lpad(cell, 5))
 		}
 		t.WriteString("\n")
 	}
@@ -921,12 +921,12 @@ func (s *Server) vTraffic(site string) view {
 	if site == "" {
 		fmt.Fprintf(&b, "📈 <b>Трафик за сутки</b> · %s\n<i>реальные посетители, к медиане 7 дней</i>\n", s.stamp())
 		var t strings.Builder
-		t.WriteString(pad("Сайт", 13) + lpad("Сесс.", 6) + lpad("Δ", 6) + lpad("РФ", 5) + lpad("Δ", 6) + "\n")
+		t.WriteString(pad("Сайт", 11) + lpad("Сесс", 5) + lpad("Δ", 5) + lpad("РФ", 4) + lpad("Δ", 5) + "\n")
 		var btns []button
 		for _, x := range sites {
 			w := s.rumWindow(x, "", 24*time.Hour, "sessions")
 			ru := s.rumWindow(x, "RU", 24*time.Hour, "sessions")
-			t.WriteString(pad(x, 13) + lpad(fmt.Sprint(w.Current), 6) + lpad(deltaText(w), 6) + lpad(fmt.Sprint(ru.Current), 5) + lpad(deltaText(ru), 6) + "\n")
+			t.WriteString(pad(x, 11) + lpad(fmt.Sprint(w.Current), 5) + lpad(deltaText(w), 5) + lpad(fmt.Sprint(ru.Current), 4) + lpad(deltaText(ru), 5) + "\n")
 			btns = append(btns, button{Text: x, Data: "v:traffic:" + x})
 		}
 		b.WriteString(pre(t.String()))
@@ -940,7 +940,7 @@ func (s *Server) vTraffic(site string) view {
 	w := s.rumWindow(site, "", 24*time.Hour, "sessions")
 	fmt.Fprintf(&b, "📈 <b>%s</b> · %d сессий за сутки %s\n", esc(site), w.Current, changeText(w))
 	var t strings.Builder
-	t.WriteString(pad("Страна", 12) + lpad("Сут.", 5) + lpad("Δ", 6) + lpad("LCP", 6) + lpad("TTFB", 6) + "\n")
+	t.WriteString(pad("Страна", 10) + lpad("Сут", 5) + lpad("Δ", 5) + lpad("LCP", 6) + lpad("TTFB", 6) + "\n")
 	for _, c := range s.rumCountries(site, 1) {
 		lcp, ttfb := "—", "—"
 		if c.LCP > 0 {
@@ -949,7 +949,7 @@ func (s *Server) vTraffic(site string) view {
 		if c.TTFB > 0 {
 			ttfb = shortMs(int(c.TTFB))
 		}
-		t.WriteString(pad(c.Name, 12) + lpad(fmt.Sprint(c.Sessions), 5) + lpad(deltaText(rumWindow{Current: c.Sessions, Baseline: c.Baseline, Change: c.Change}), 6) + lpad(lcp, 6) + lpad(ttfb, 6) + "\n")
+		t.WriteString(pad(c.Name, 10) + lpad(fmt.Sprint(c.Sessions), 5) + lpad(deltaText(rumWindow{Current: c.Sessions, Baseline: c.Baseline, Change: c.Change}), 5) + lpad(lcp, 6) + lpad(ttfb, 6) + "\n")
 	}
 	b.WriteString(pre(t.String()))
 	days := s.rumDaily(site, 14, nil)
@@ -1066,11 +1066,11 @@ func (s *Server) vUptime() view {
 	var b strings.Builder
 	fmt.Fprintf(&b, "📊 <b>Доступность</b> · подтверждённые простои\n<i>бюджет: сколько минут простоя осталось до 99,9%% за 30 дней</i>\n")
 	var t strings.Builder
-	t.WriteString(pad("Проверка", 15) + lpad("24ч", 6) + lpad("7д", 6) + lpad("30д", 7) + lpad("бюдж", 5) + "\n")
+	t.WriteString(pad("Проверка", 12) + lpad("24ч", 5) + lpad("7д", 5) + lpad("30д", 6) + lpad("мин", 4) + "\n")
 	for _, ch := range s.cfg.Checks {
 		u1, u7, u30 := s.uptime(ch.ID, 24*time.Hour), s.uptime(ch.ID, 7*24*time.Hour), s.uptime(ch.ID, 30*24*time.Hour)
 		budget := 43.2 - s.downtime("down:"+ch.ID, time.Now().Add(-30*24*time.Hour), time.Now()).Minutes()
-		t.WriteString(pad(ch.Name, 15) + lpad(upText(u1), 6) + lpad(upText(u7), 6) + lpad(upText(u30), 7) + lpad(fmt.Sprintf("%.0f", maxf(budget, 0)), 5) + "\n")
+		t.WriteString(pad(ch.Name, 12) + lpad(upText(u1), 5) + lpad(upText(u7), 5) + lpad(upText(u30), 6) + lpad(fmt.Sprintf("%.0f", maxf(budget, 0)), 4) + "\n")
 	}
 	b.WriteString(pre(t.String()))
 	return view{text: b.String(), kb: append([][]button{refresh("v:uptime")}, nav("uptime")...)}
@@ -1102,7 +1102,7 @@ func (s *Server) vDNS() view {
 			mark = "✗"
 			bad = append(bad, name+" "+typ)
 		}
-		t.WriteString(fmt.Sprintf("%s %s %s %d/%d\n", mark, pad(name, 21), pad(typ, 4), ok, n))
+		t.WriteString(fmt.Sprintf("%s %s %s %d/%d\n", mark, pad(name, 20), pad(typ, 4), ok, n))
 	}
 	rows.Close()
 	if len(bad) == 0 {
@@ -1163,7 +1163,7 @@ func (s *Server) vDomains() view {
 		if certs[h] < s.cfg.Alerts.CertWarnDays {
 			mark = "!"
 		}
-		c.WriteString(fmt.Sprintf("%s %s %3d дн\n", mark, pad(h, 22), certs[h]))
+		c.WriteString(fmt.Sprintf("%s %s %3d дн\n", mark, pad(h, 21), certs[h]))
 	}
 	if c.Len() > 0 {
 		b.WriteString("\n<b>Сертификаты</b>\n" + pre(c.String()))
@@ -1221,7 +1221,7 @@ func (s *Server) vPing() view {
 		if n.Watchdog {
 			role += "сторож"
 		}
-		t.WriteString(fmt.Sprintf("%s %s %s %s назад %s\n", mark, pad(n.Name, 10), pad(ns.Version, 13), humanDur(time.Since(ns.LastSeen)), role))
+		t.WriteString(fmt.Sprintf("%s %s %s %s\n", mark, pad(n.Name, 10), lpad(humanDur(time.Since(ns.LastSeen)), 6), role))
 	}
 	s.mu.RUnlock()
 	b.WriteString(pre(t.String()))
