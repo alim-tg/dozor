@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Дозор</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#/"><span class="brand-mark">◉</span>Дозор</a>
+    <nav class="tabs" id="tabs">
+      <a href="#/" data-tab="overview">Обзор</a>
+      <a href="#/servers" data-tab="servers">Серверы</a>
+      <a href="#/seo" data-tab="seo">SEO</a>
+      <a href="#/visits" data-tab="visits">Посещаемость</a>
+      <a href="#/traffic" data-tab="traffic">Страны и Vitals</a>
+      <a href="#/incidents" data-tab="incidents">Проблемы</a>
+      <a href="#/infra" data-tab="infra">DNS и домены</a>
+    </nav>
+    <div class="top-right"><span id="updated"></span></div>
+  </header>
+  <main id="app"></main>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

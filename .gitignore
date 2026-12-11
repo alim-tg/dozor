@@ -1,0 +1,16 @@
+/ops/
+/deploy/build/
+/dist/
+/data/
+*.db
+*.db-wal
+*.db-shm
+.env
+*.env
+!deploy/env.example
+node.env
+*.exe
+/dozor
+.idea/
+.vscode/
+/bin/

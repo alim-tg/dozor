@@ -1,0 +1,6 @@
+ops
+deploy/build
+data
+*.db
+.git
+docs/screenshots

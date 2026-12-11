@@ -1,0 +1,21 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got. Logs from `docker logs dozor` or `journalctl -u dozor-node` help a lot.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `dozor version`
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options: [Server, Agent, Telegram bot, Dashboard, SEO, Umami / RUM, External probes, Other]

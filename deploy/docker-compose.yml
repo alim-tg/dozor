@@ -1,0 +1,29 @@
+name: dozor
+
+services:
+  dozor:
+    build: .
+    image: dozor:latest
+    container_name: dozor
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./dozor.yaml:/etc/dozor/dozor.yaml:ro
+      - ./data:/data
+    networks:
+      - web
+    deploy:
+      resources:
+        limits:
+          memory: 192m
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=web
+      - traefik.http.routers.dozor-web.rule=Host(`${DOZOR_DOMAIN:-dozor.example.com}`)
+      - traefik.http.routers.dozor-web.entrypoints=websecure
+      - traefik.http.routers.dozor-web.tls.certresolver=letsencrypt
+      - traefik.http.services.dozor.loadbalancer.server.port=8080
+
+networks:
+  web:
+    external: true

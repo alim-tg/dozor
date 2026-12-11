@@ -1,0 +1,123 @@
+public_url: https://dozor.example.com
+timezone: Europe/Berlin
+data: /data
+listen: ":8080"
+
+telegram:
+  owner: your_telegram_username
+  digest_at: "09:00"
+
+alerts:
+  quorum: 2
+  fail_rounds: 2
+  node_silent: 150
+  disk_warn: 85
+  disk_crit: 95
+  mem_warn: 92
+  cert_warn_days: 14
+  domain_warn_days: 30
+  remind_hours: 4
+
+nodes:
+  - name: fra
+    title: Frankfurt
+    region: DE
+    provider: Hetzner
+    ip: 203.0.113.10
+    probe: true
+    watchdog: true
+    note: main app server
+  - name: nyc
+    title: New York
+    region: US
+    provider: DigitalOcean
+    ip: 203.0.113.20
+    probe: true
+  - name: sgp
+    title: Singapore
+    region: SG
+    provider: Vultr
+    ip: 203.0.113.30
+    probe: true
+  - name: db
+    title: Database box
+    region: DE
+    provider: Hetzner
+    ip: 203.0.113.40
+    note: metrics only, does not probe
+
+checks:
+  - id: shop
+    name: Shop
+    group: Shop
+    url: https://shop.example.com/
+    assets: true
+    ru: true
+    world: true
+  - id: shop-api
+    name: Shop API
+    group: Shop
+    url: https://api.example.com/health
+    contains: '"ok"'
+    ru: true
+  - id: shop-www
+    name: www → apex
+    group: Shop
+    url: https://www.shop.example.com/
+    location: https://shop.example.com/
+    interval: 300
+    critical: false
+  - id: blog
+    name: Blog
+    group: Content
+    url: https://blog.example.com/
+    world: true
+    slow_ms: 2000
+  - id: postgres
+    name: Postgres port
+    group: Infra
+    kind: tcp
+    addr: 203.0.113.40:5432
+    nodes: [fra]
+    critical: false
+
+external:
+  ru_every: 15
+  ru_probes: 3
+  world_every: 60
+  world_countries: [TR, UZ, KZ, DE, US]
+  checkhost_every: 5
+  checkhost_nodes: [ru1, ru2, ru3, ru4, ru5]
+
+dns:
+  - { name: shop.example.com, type: A, expect: [203.0.113.10] }
+  - { name: api.example.com, type: A, expect: [203.0.113.10] }
+  - { name: shop.example.com, type: AAAA, expect: [] }
+  - { name: example.com, type: MX }
+
+domains: [example.com]
+
+seo:
+  - { id: shop, name: Shop, url: https://shop.example.com, max_urls: 300 }
+  - { id: blog, name: Blog, url: https://blog.example.com, max_urls: 200, every_hours: 12 }
+
+rum:
+  dsn: ${UMAMI_RO_DSN}
+  countries: [US, DE, GB, FR, RU, TR]
+  drop_ratio: 0.4
+  min_base: 15
+
+backups:
+  path: /backups
+  dbs: [app]
+  max_age_hours: 30
+
+heartbeats:
+  - id: ${BACKUP_BEAT_ID}
+    name: Nightly backup
+    period_minutes: 1440
+    grace_minutes: 60
+
+search:
+  yandex_token: ${YANDEX_TOKEN}
+  psi_key: ${PSI_KEY}

@@ -1,0 +1,22 @@
+[Unit]
+Description=Dozor monitoring agent
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/dozor/node.env
+ExecStart=/usr/local/bin/dozor node
+Restart=always
+RestartSec=5
+Nice=5
+MemoryMax=96M
+CPUQuota=25%
+StateDirectory=dozor
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/dozor -/run/docker.sock
+
+[Install]
+WantedBy=multi-user.target
