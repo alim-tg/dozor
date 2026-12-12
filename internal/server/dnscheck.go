@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -11,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/miekg/dns"
@@ -22,17 +24,36 @@ var publicResolvers = []struct{ name, addr string }{
 	{"Яндекс 77.88.8.8", "77.88.8.8:53"},
 }
 
-func dnsQuery(name string, qtype uint16, server string) ([]string, error) {
+type rcodeError string
+
+func (e rcodeError) Error() string { return string(e) }
+
+func dnsExchange(name string, qtype uint16, server string) (*dns.Msg, error) {
 	m := new(dns.Msg)
 	m.SetQuestion(dns.Fqdn(name), qtype)
 	m.RecursionDesired = true
-	c := &dns.Client{Timeout: 4 * time.Second}
-	r, _, err := c.Exchange(m, server)
+	var err error
+	for _, network := range []string{"udp", "udp", "tcp"} {
+		c := &dns.Client{Net: network, Timeout: 3 * time.Second}
+		var r *dns.Msg
+		r, _, err = c.Exchange(m, server)
+		if err == nil && r.Truncated && network == "udp" {
+			continue
+		}
+		if err == nil {
+			return r, nil
+		}
+	}
+	return nil, err
+}
+
+func dnsQuery(name string, qtype uint16, server string) ([]string, error) {
+	r, err := dnsExchange(name, qtype, server)
 	if err != nil {
 		return nil, err
 	}
 	if r.Rcode != dns.RcodeSuccess {
-		return nil, fmt.Errorf("%s", dns.RcodeToString[r.Rcode])
+		return nil, rcodeError(dns.RcodeToString[r.Rcode])
 	}
 	var out []string
 	for _, rr := range r.Answer {
@@ -67,6 +88,59 @@ func dnsQuery(name string, qtype uint16, server string) ([]string, error) {
 	return out, nil
 }
 
+type dnsAnswer struct {
+	source string
+	auth   bool
+	got    []string
+	err    error
+}
+
+func (a dnsAnswer) unreachable() bool {
+	if a.err == nil {
+		return false
+	}
+	var rc rcodeError
+	return !errors.As(a.err, &rc)
+}
+
+func (a dnsAnswer) text() string {
+	if a.unreachable() {
+		return "не ответил: " + a.err.Error()
+	}
+	if a.err != nil {
+		return "ошибка: " + a.err.Error()
+	}
+	if len(a.got) == 0 {
+		return "записей нет"
+	}
+	return strings.Join(a.got, ", ")
+}
+
+func dnsVerdict(answers []dnsAnswer, strict bool, want []string) (failed bool, lines []string) {
+	auth, authDown := 0, 0
+	for _, a := range answers {
+		if a.auth {
+			auth++
+			if a.unreachable() {
+				authDown++
+			}
+		}
+	}
+	for _, a := range answers {
+		switch {
+		case a.unreachable():
+			lines = append(lines, a.source+": "+a.text())
+		case a.err != nil || (strict && !slices.Equal(a.got, want)):
+			failed = true
+			lines = append(lines, a.source+": "+a.text())
+		}
+	}
+	if auth > 0 && authDown == auth {
+		failed = true
+	}
+	return failed, lines
+}
+
 func authNS(name string) []string {
 	labels := strings.Split(strings.TrimSuffix(name, "."), ".")
 	for i := 0; i < len(labels)-1; i++ {
@@ -91,12 +165,6 @@ func (s *Server) dnsJob(ctx context.Context) {
 		strict := rec.Expect != nil
 		want := append([]string{}, rec.Expect...)
 		slices.Sort(want)
-		type answer struct {
-			source string
-			got    []string
-			err    error
-		}
-		var answers []answer
 		zoneKey := rec.Name
 		if parts := strings.Split(rec.Name, "."); len(parts) > 2 {
 			zoneKey = strings.Join(parts[len(parts)-2:], ".")
@@ -106,37 +174,41 @@ func (s *Server) dnsJob(ctx context.Context) {
 			nsList = authNS(rec.Name)
 			nsCache[zoneKey] = nsList
 		}
+		answers := make([]dnsAnswer, 0, len(nsList)+len(publicResolvers))
+		addrs := make([]string, 0, cap(answers))
 		for _, ns := range nsList {
-			got, err := dnsQuery(rec.Name, qtype, net.JoinHostPort(ns, "53"))
-			answers = append(answers, answer{"NS " + ns, got, err})
+			answers = append(answers, dnsAnswer{source: "NS " + ns, auth: true})
+			addrs = append(addrs, net.JoinHostPort(ns, "53"))
 		}
 		for _, r := range publicResolvers {
-			got, err := dnsQuery(rec.Name, qtype, r.addr)
-			answers = append(answers, answer{r.name, got, err})
+			answers = append(answers, dnsAnswer{source: r.name})
+			addrs = append(addrs, r.addr)
 		}
-		var bad []string
+		var wg sync.WaitGroup
+		for i := range answers {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				answers[i].got, answers[i].err = dnsQuery(rec.Name, qtype, addrs[i])
+			}(i)
+		}
+		wg.Wait()
 		for _, a := range answers {
 			okAns := a.err == nil && (!strict || slices.Equal(a.got, want))
-			text := strings.Join(a.got, ", ")
-			if a.err != nil {
-				text = "ошибка: " + a.err.Error()
-			}
 			s.db.Exec(`insert into dns_state(name, type, source, answer, ok, checked) values(?,?,?,?,?,?)
 				on conflict(name, type, source) do update set answer=excluded.answer, ok=excluded.ok, checked=excluded.checked`,
-				rec.Name, rec.Type, a.source, text, b2i(okAns), now)
-			if !okAns {
-				bad = append(bad, a.source+": "+text)
-			}
+				rec.Name, rec.Type, a.source, a.text(), b2i(okAns), now)
 		}
+		failed, lines := dnsVerdict(answers, strict, want)
 		key := "dns:" + rec.Name + ":" + rec.Type
-		if len(bad) > 0 {
+		if failed {
 			s.dnsFails[key]++
 		} else {
 			s.dnsFails[key] = 0
 		}
 		if s.dnsFails[key] >= 2 {
 			conds = append(conds, Cond{Key: key, Severity: "warning", Title: fmt.Sprintf("DNS %s %s отвечает не то", rec.Name, rec.Type),
-				Detail: fmt.Sprintf("Ожидается: %s\n%s", expectText(want), esc(strings.Join(bad, "\n")))})
+				Detail: fmt.Sprintf("Ожидается: %s\n%s", expectText(want), esc(strings.Join(lines, "\n")))})
 		}
 	}
 	s.reconcile("dns", conds)

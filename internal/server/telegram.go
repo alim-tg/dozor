@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -36,7 +37,7 @@ func (t *Telegram) call(method string, params url.Values, out any) error {
 	}
 	resp, err := t.client.PostForm("https://api.telegram.org/bot"+t.token+"/"+method, params)
 	if err != nil {
-		return err
+		return errors.New(strings.ReplaceAll(err.Error(), t.token, "***"))
 	}
 	defer resp.Body.Close()
 	var env struct {
